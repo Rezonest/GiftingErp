@@ -1,16 +1,18 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, PackagePlus } from "lucide-react";
+import { ArrowLeft, IndianRupee, PackagePlus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ReceiveStock } from "@/components/receive-stock";
+import { EditPrice } from "@/components/edit-price";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useStore, type Product } from "@/lib/store";
 
 export default function LowStock() {
   const { products, role } = useStore();
   const [recv, setRecv] = useState<Product | null>(null);
+  const [priced, setPriced] = useState<Product | null>(null);
   const items = products.filter((p) => p.stock <= p.min).sort((a, b) => a.stock - b.stock);
 
   return (
@@ -35,7 +37,10 @@ export default function LowStock() {
               <TableCell>{p.min}</TableCell>
               <TableCell><Badge variant={p.stock === 0 ? "destructive" : "secondary"}>{p.stock === 0 ? "Out of stock" : "Low stock"}</Badge></TableCell>
               {role === "admin" && (
-                <TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => setRecv(p)}><PackagePlus /> Receive stock</Button></TableCell>
+                <TableCell className="space-x-2 whitespace-nowrap text-right">
+                  <Button size="sm" variant="outline" onClick={() => setPriced(p)}><IndianRupee /> Edit price</Button>
+                  <Button size="sm" variant="outline" onClick={() => setRecv(p)}><PackagePlus /> Receive stock</Button>
+                </TableCell>
               )}
             </TableRow>
           ))}
@@ -43,6 +48,7 @@ export default function LowStock() {
         </TableBody>
       </Table>
       <ReceiveStock product={recv} onClose={() => setRecv(null)} />
+      <EditPrice product={priced} onClose={() => setPriced(null)} />
     </div>
   );
 }

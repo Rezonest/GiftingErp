@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CircleDollarSign, Gift, IndianRupee, Package, type LucideIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
 
 export default function Dashboard() {
@@ -29,11 +28,11 @@ export default function Dashboard() {
   const gifted = gifts.filter((g) => new Date(g.date).getMonth() === month).reduce((s, g) => s + g.qty * g.cost, 0);
 
   const fmt = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-  const stats: [string, string, LucideIcon, string][] = [
-    ["Today's sales", fmt(todaySales), IndianRupee, "from-blue-700 to-blue-500"],
-    ["Dues", fmt(dues), CircleDollarSign, "from-rose-600 to-orange-400"],
-    ["Gifted this month", fmt(gifted), Gift, "from-fuchsia-600 to-pink-400"],
-    ["Stock value", fmt(stockValue), Package, "from-emerald-600 to-teal-400"],
+  const stats: [string, string][] = [
+    ["Today's sales", fmt(todaySales)],
+    ["Dues", fmt(dues)],
+    ["Gifted this month", fmt(gifted)],
+    ["Stock value", fmt(stockValue)],
   ];
   const top = Object.values(
     invoices.flatMap((i) => i.items).reduce<Record<string, { name: string; qty: number }>>((a, x) => {
@@ -49,14 +48,11 @@ export default function Dashboard() {
         <p className="text-sm text-muted-foreground">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {stats.map(([label, value, Icon, grad]) => (
+        {stats.map(([label, value]) => (
           <Card key={label}>
-            <CardContent className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-sm text-muted-foreground">{label}</p>
-                <p className="mt-1 text-2xl font-bold tracking-tight">{value}</p>
-              </div>
-              <div className={`grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-lg ${grad}`}><Icon className="size-5" /></div>
+            <CardContent>
+              <p className="text-sm text-muted-foreground">{label}</p>
+              <p className="mt-1 text-2xl font-bold">{value}</p>
             </CardContent>
           </Card>
         ))}

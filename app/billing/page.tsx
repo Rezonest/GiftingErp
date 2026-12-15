@@ -96,19 +96,21 @@ export default function Billing() {
 
         <TabsContent value="new" className="mt-4 grid gap-6 lg:grid-cols-[1fr_320px]">
           <div className="space-y-3">
-          <Input placeholder="Search products or SKU…" value={q} onChange={(e) => setQ(e.target.value)} className="bg-white/60" />
+          <Input placeholder="Search products or SKU…" value={q} onChange={(e) => setQ(e.target.value)} className="bg-white" />
           <div className="grid gap-3 sm:grid-cols-2">
             {shown.map((p) => (
-              <Card key={p.id} className={p.stock === 0 ? "opacity-50" : ""}>
+              <Card key={p.id} className={p.stock === 0 || !p.price ? "opacity-50" : ""}>
                 <CardContent className="flex items-center justify-between gap-2">
                   <div>
                     <p className="font-medium">{p.name}</p>
-                    <p className="text-sm text-muted-foreground">₹{p.price} · {p.stock} in stock</p>
+                    <p className="text-sm text-muted-foreground">
+                      {p.price > 0 ? `₹${p.price}` : "Price not set"} · {p.stock} in stock
+                    </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <Button size="icon" variant="outline" onClick={() => change(p.id, -1, p.stock)}><Minus /></Button>
                     <span className="w-5 text-center">{cart[p.id] ?? 0}</span>
-                    <Button size="icon" variant="outline" disabled={p.stock === 0} onClick={() => change(p.id, 1, p.stock)}><Plus /></Button>
+                    <Button size="icon" variant="outline" disabled={p.stock === 0 || !p.price} onClick={() => change(p.id, 1, p.stock)}><Plus /></Button>
                   </div>
                 </CardContent>
               </Card>
@@ -131,7 +133,7 @@ export default function Billing() {
         </TabsContent>
 
         <TabsContent value="invoices" className="mt-4 space-y-3">
-          <Input placeholder="Search by invoice, customer or phone…" value={iq} onChange={(e) => setIq(e.target.value)} className="max-w-sm bg-white/60" />
+          <Input placeholder="Search by invoice, customer or phone…" value={iq} onChange={(e) => setIq(e.target.value)} className="max-w-sm bg-white" />
           <div className="glass overflow-hidden rounded-2xl p-1">
           <Table>
             <TableHeader>

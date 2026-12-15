@@ -67,7 +67,7 @@ export default function Receipt() {
 
       <div className="relative overflow-hidden rounded-lg border bg-white text-[13px] text-slate-900 shadow-sm print:rounded-none print:border-0 print:shadow-none [print-color-adjust:exact]">
         {/* header */}
-        <div className="flex items-center justify-between gap-4 bg-gradient-to-r from-blue-900 to-blue-700 px-6 py-5 text-white">
+        <div className="flex items-center justify-between gap-4 bg-blue-900 px-6 py-5 text-white">
           <div className="flex items-center gap-3">
             <div className="grid size-11 place-items-center rounded-lg bg-white/15"><Gift className="size-6" /></div>
             <div>
@@ -80,7 +80,7 @@ export default function Receipt() {
             <p className="text-xs text-blue-100">Original for recipient</p>
           </div>
         </div>
-        <div className="h-1 bg-gradient-to-r from-amber-400 via-rose-400 to-amber-400" />
+        <div className="h-1 bg-amber-400" />
 
         {/* meta */}
         <div className="grid gap-4 p-6 sm:grid-cols-3">
