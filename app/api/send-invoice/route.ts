@@ -1,6 +1,7 @@
 import nodemailer from "nodemailer";
 import { BILL_EMAIL, CONTACT, SHOP, words } from "@/lib/invoice";
 import type { Invoice } from "@/lib/store";
+import { requireUser } from "@/lib/auth";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const money = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -25,6 +26,8 @@ ${row("Subtotal", money(i.subtotal))}${i.discount ? row("Discount", `−${money(
 }
 
 export async function POST(req: Request) {
+  const me = await requireUser();
+  if (me instanceof Response) return me;
   const { GMAIL_USER, GMAIL_APP_PASSWORD } = process.env;
   if (!GMAIL_USER || !GMAIL_APP_PASSWORD)
     return Response.json({ error: "Email not configured: set GMAIL_USER and GMAIL_APP_PASSWORD in .env.local" }, { status: 500 });

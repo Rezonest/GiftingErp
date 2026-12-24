@@ -50,14 +50,25 @@ function open() {
   mkdirSync(dirname(FILE), { recursive: true });
   const db = new DatabaseSync(FILE);
   // WAL lets the app read while it writes, and is what Litestream backs up.
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;");
+  db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
+  return db;
+}
+
+// Creates any missing tables and applies the stock list. Runs once each time this code loads,
+// so a new table added here appears even on a connection that was already open.
+function prepare(db: DatabaseSync) {
   for (const t of TABLES) {
     const cols = COLS[t].map(([, c, k]) => `${c} ${c === "id" ? "TEXT PRIMARY KEY" : k === "num" ? "REAL" : "TEXT"}`);
     db.exec(`CREATE TABLE IF NOT EXISTS ${t} (${cols.join(", ")})`);
   }
   db.exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)");
+  // Logins (lib/auth.ts). Sessions store only a hash of the cookie's token.
+  db.exec(`CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('admin', 'staff')), password_hash TEXT NOT NULL, created TEXT NOT NULL)`);
+  db.exec(`CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires TEXT NOT NULL)`);
   tx(db, () => syncSeed(db));
-  return db;
 }
 
 // The stock list owns name, category, variant, status, notes and section; prices, cost, stock, SKU and alert level
@@ -106,8 +117,15 @@ function fromRow(t: Table, r: Record<string, unknown>) {
   return out;
 }
 
+let prepared = false;
+
 export function db() {
-  return (g.erpDb ??= open());
+  const d = (g.erpDb ??= open());
+  if (!prepared) {
+    prepare(d);
+    prepared = true;
+  }
+  return d;
 }
 
 export function readAll(): Data {
@@ -119,11 +137,25 @@ export function readAll(): Data {
   return all as Data;
 }
 
-export function apply(changes: Change[]) {
+// What staff may do, matching the buttons the app shows them: make bills, take payments, make quotations,
+// give gifts and add products, which take stock out. Editing prices, receiving or adjusting stock,
+// cancelling bills and deleting anything is for admins.
+function staffMay(ch: Change) {
+  if (ch.op === "delete") return false;
+  if (ch.op === "insert") return true;
+  const fields = Object.keys(ch.fields);
+  if (ch.table === "products") return fields.length === 0 && (ch.stockDelta ?? 0) < 0;
+  if (ch.table === "invoices") return fields.every((f) => f === "paid" || f === "payments");
+  if (ch.table === "quotations") return fields.every((f) => f === "invoiceId");
+  return false;
+}
+
+export function apply(changes: Change[], role: "admin" | "staff") {
   const d = db();
   tx(d, () => {
     for (const ch of changes) {
       if (!TABLES.includes(ch.table)) throw new Error(`Unknown table ${ch.table}`);
+      if (role !== "admin" && !staffMay(ch)) throw new Error("Only an admin can do that");
       if (ch.op === "insert") insertRow(d, ch.table, ch.row);
       else if (ch.op === "delete") d.prepare(`DELETE FROM ${ch.table} WHERE id = ?`).run(ch.id);
       else {

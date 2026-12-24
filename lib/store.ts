@@ -22,7 +22,8 @@ export type Invoice = {
   cancelled?: { date: string; reason: string; refund: number; method: string };
 };
 export type Gift = { id: string; date: string; pid: string; name: string; qty: number; cost: number; reason: string; note: string };
-type State = { products: Product[]; invoices: Invoice[]; quotations: Quotation[]; gifts: Gift[]; role: "admin" | "staff"; loaded: boolean };
+type State = { products: Product[]; invoices: Invoice[]; quotations: Quotation[]; gifts: Gift[]; role: "admin" | "staff"; user: SessionUser | null; loaded: boolean };
+export type SessionUser = { id: string; username: string; name: string; role: "admin" | "staff" };
 
 export const round = (n: number) => Math.round(n * 100) / 100;
 // Stock-list order: Main list, then Section I, then Section II, each by Sr. No.
@@ -41,7 +42,6 @@ export const payStatus = (i: Invoice) => (i.cancelled ? "Cancelled" : i.paid >= 
 // Data lives in the SQLite database on the server (lib/db.ts, /api/data). This file keeps a copy in memory
 // for the pages, sends each change to the server, and refreshes now and then so both users see the same bills and stock.
 const OLD_KEY = "gifting-erp"; // where the browser-only version saved everything; moved into the database once
-const ROLE_KEY = "gifting-erp-role"; // the demo role switch stays per browser until login exists
 const TABLES = ["products", "invoices", "quotations", "gifts"] as const;
 type Data = Pick<State, (typeof TABLES)[number]>;
 type Row = { id: string } & Record<string, unknown>;
@@ -50,7 +50,7 @@ type Change =
   | { table: string; op: "patch"; id: string; fields: Record<string, unknown>; stockDelta?: number }
   | { table: string; op: "delete"; id: string };
 
-const empty: State = { products: [], invoices: [], quotations: [], gifts: [], role: "admin", loaded: false };
+const empty: State = { products: [], invoices: [], quotations: [], gifts: [], role: "staff", user: null, loaded: false };
 let state: State = empty;
 const listeners = new Set<() => void>();
 const emit = (next: State) => ((state = next), listeners.forEach((l) => l()));
@@ -64,12 +64,21 @@ async function load() {
   const v = version;
   try {
     const res = await fetch("/api/data", { cache: "no-store" });
+    if (res.status === 401) return toLogin();
     if (!res.ok) throw new Error(await res.text());
-    const data = (await res.json()) as Data;
-    if (v === version && !saving) emit({ ...state, ...data, loaded: true });
+    const { user, ...data } = (await res.json()) as Data & { user: SessionUser };
+    if (v === version && !saving) emit({ ...state, ...data, user, role: user.role, loaded: true });
   } catch {
     if (!state.loaded) setTimeout(load, 3000);
   }
+}
+
+// Not logged in (or the session ended): go to the login page and come back here afterwards.
+function toLogin() {
+  if (location.pathname === "/login") return;
+  // A full reload: the store starts fresh after logging in.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  location.href = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
 }
 
 function diff(prev: State, next: State): Change[] {
@@ -102,6 +111,7 @@ function save(changes: Change[]) {
   queue = queue.then(async () => {
     try {
       const res = await fetch("/api/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ changes }) });
+      if (res.status === 401) return toLogin();
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? res.statusText);
     } catch (e) {
       toast.error(`Not saved: ${e instanceof Error ? e.message : e}. Reloading the latest data.`);
@@ -144,9 +154,7 @@ async function importOldData() {
   } catch {}
 }
 
-if (typeof window !== "undefined") {
-  const role = localStorage.getItem(ROLE_KEY);
-  if (role === "admin" || role === "staff") state = { ...state, role };
+if (typeof window !== "undefined" && location.pathname !== "/login") {
   importOldData().finally(load);
   window.addEventListener("focus", load);
   setInterval(load, 20_000);
@@ -155,7 +163,6 @@ if (typeof window !== "undefined") {
 export function update(fn: (s: State) => State) {
   const prev = state;
   const next = fn(prev);
-  if (next.role !== prev.role) localStorage.setItem(ROLE_KEY, next.role);
   const changes = diff(prev, next);
   version++;
   emit(next);
