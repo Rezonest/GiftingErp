@@ -14,7 +14,7 @@ const nav = [
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { role } = useStore();
+  const { role, loaded } = useStore();
   return (
     <div className="min-h-screen md:flex">
       <nav className="glass fixed bottom-0 inset-x-0 z-10 flex rounded-none print:hidden md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:flex-col md:gap-1 md:border-y-0 md:border-l-0 md:p-4">
@@ -45,7 +45,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <option value="staff">Staff</option>
           </select>
         </label>
-        {children}
+        {!loaded && <p className="text-muted-foreground">Loading…</p>}
+        {/* Rendered but hidden until the data arrives, so no page acts on an empty list. */}
+        <div hidden={!loaded}>{children}</div>
       </main>
     </div>
   );
